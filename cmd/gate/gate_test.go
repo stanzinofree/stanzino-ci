@@ -61,3 +61,17 @@ func TestGate(t *testing.T) {
 		}
 	})
 }
+
+func TestNormalize(t *testing.T) {
+	p := write(t, t.TempDir(), "staticcheck.sarif", `{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"Staticcheck"}}}]}`)
+	if err := normalizeSARIF(p); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(p)
+	if !strings.Contains(string(raw), `"results":[]`) {
+		t.Fatalf("results array not added: %s", raw)
+	}
+	if rs, err := readSARIF(p); err != nil || len(rs) != 0 {
+		t.Fatalf("normalized file must still parse clean: %v %v", rs, err)
+	}
+}

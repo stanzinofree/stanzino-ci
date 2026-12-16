@@ -9,8 +9,8 @@
   {
     "tool": "gosec",
     "rule": "G703",
-    "path": "cmd/gate/main.go",
-    "reason": "same as G304: -exceptions path comes from the caller, gate runs read-only in the toolbox container.",
+    "path": "cmd/gate/",
+    "reason": "same as G304: exceptions and SARIF paths come from the caller (check.sh); gate runs in the toolbox container.",
     "expires": "2027-03-15"
   }
 ]

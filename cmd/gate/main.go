@@ -21,6 +21,7 @@ const usage = `gate - apply security exceptions to SARIF results
 Usage:
   gate check [-exceptions FILE] RESULT.sarif...   fail on unexcepted results
   gate audit FILE...                              list exceptions and expiry
+  gate normalize RESULT.sarif...                  add missing "results" arrays (GitHub upload needs them)
 
 Exceptions file (JSON array), max lifetime 90 days:
   [{"tool": "gosec", "rule": "G304", "path": "cmd/", "reason": "...", "expires": "2027-03-15"}]
@@ -42,6 +43,13 @@ func main() {
 		os.Exit(runCheck(os.Stdout, *excPath, fs.Args(), today))
 	case "audit":
 		os.Exit(runAudit(os.Stdout, os.Args[2:], today))
+	case "normalize":
+		for _, p := range os.Args[2:] {
+			if err := normalizeSARIF(p); err != nil {
+				fmt.Fprintf(os.Stderr, "gate: %s: %v\n", p, err)
+				os.Exit(2)
+			}
+		}
 	case "-h", "--help", "help":
 		fmt.Print(usage)
 	default:
