@@ -27,7 +27,7 @@ on:
         required: true
         type: string
       toolbox:
-        description: toolbox image pinned by digest (provides Go and syft)
+        description: toolbox image pinned by digest (provides Go and trivy for the SBOM)
         required: true
         type: string
       platforms:
@@ -69,7 +69,7 @@ jobs:
                   -ldflags "-s -w -X main.version=$VERSION" \
                   -o "dist/${NAME}_${VERSION}_${os}_${arch}${ext}" "$PACKAGE"
               done
-              syft dir:. -o spdx-json="dist/${NAME}_${VERSION}.spdx.json" -q
+              trivy fs --quiet --format spdx-json --output "dist/${NAME}_${VERSION}.spdx.json" .
               cd dist && sha256sum -- * > SHA256SUMS'
 
       - name: Attest provenance

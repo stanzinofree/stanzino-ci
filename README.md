@@ -24,7 +24,7 @@ git config core.hooksPath ../stanzino-ci/hooks
 |---|---|---|
 | `go` | gofmt, go mod verify, go vet, go test -race | any failure |
 | `secrets` | gitleaks (git history) | gate |
-| `deps` | govulncheck, osv-scanner, trivy fs | gate |
+| `deps` | govulncheck (reachability), trivy fs (GHSA/NVD, Dockerfile misconfig) | gate |
 | `sast` | staticcheck, gosec | gate |
 | `licenses` | go-licenses (`ALLOWED_LICENSES`) | any failure |
 | `workflows` | actionlint, zizmor | actionlint failure, gate |

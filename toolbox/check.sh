@@ -10,7 +10,7 @@ Usage: check [stage...]
 Stages (default: all):
   go        gofmt, go vet, go test -race, go mod verify
   secrets   gitleaks over git history
-  deps      govulncheck, osv-scanner, trivy fs
+  deps      govulncheck, trivy fs
   sast      staticcheck, gosec
   licenses  go-licenses against ALLOWED_LICENSES
   workflows actionlint, zizmor (skipped without .github/workflows)
@@ -60,7 +60,6 @@ stage_deps() {
   if has_go; then
     run_tool govulncheck 0 sh -c "govulncheck -format sarif ./... > '$OUT/govulncheck.sarif'"
   fi
-  run_tool osv-scanner 0,1,128 osv-scanner scan source --recursive --format sarif --output-file "$OUT/osv.sarif" .
   run_tool trivy 0 trivy fs --quiet --scanners vuln,misconfig --format sarif --output "$OUT/trivy.sarif" .
 }
 
