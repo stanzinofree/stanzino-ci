@@ -49,10 +49,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out" && chmod 777 "$RUNNER_TEMP/out"
           docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/out:/out" stanzino-toolbox:ci all
 
+      # Scan from a tarball: mounting the Docker socket would hand the
+      # container root on the runner, and the toolbox runs as non-root anyway.
       - name: Scan toolbox image
         run: |
-          docker run --rm --entrypoint trivy -v /var/run/docker.sock:/var/run/docker.sock \
-            stanzino-toolbox:ci image --quiet --exit-code 1 --severity CRITICAL --ignore-unfixed stanzino-toolbox:ci
+          docker save stanzino-toolbox:ci -o "$RUNNER_TEMP/toolbox.tar"
+          chmod 644 "$RUNNER_TEMP/toolbox.tar"
+          docker run --rm --entrypoint trivy -v "$RUNNER_TEMP/toolbox.tar:/image.tar:ro" \
+            stanzino-toolbox:ci image --quiet --exit-code 1 --severity CRITICAL --ignore-unfixed --input /image.tar
 
       - name: Log in to GHCR
         if: github.event_name == 'push'
