@@ -84,6 +84,7 @@ stage_gate() {
   shopt -s nullglob
   local files=("$OUT"/*.sarif)
   [[ ${#files[@]} -gt 0 ]] || { echo "gate: no SARIF in $OUT"; exit 2; }
+  gate normalize "${files[@]}"
   gate check -exceptions .security/exceptions.json "${files[@]}"
 }
 

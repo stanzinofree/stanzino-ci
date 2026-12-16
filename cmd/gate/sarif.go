@@ -75,3 +75,38 @@ func firstLine(s string) string {
 	}
 	return s
 }
+
+// normalizeSARIF adds an empty "results" array to runs that omit it
+// (staticcheck does when clean). SARIF allows the omission; GitHub code
+// scanning rejects it. Other fields pass through untouched.
+func normalizeSARIF(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var log map[string]any
+	if err := json.Unmarshal(raw, &log); err != nil {
+		return err
+	}
+	runs, _ := log["runs"].([]any)
+	changed := false
+	for _, r := range runs {
+		if run, ok := r.(map[string]any); ok && run["results"] == nil {
+			run["results"] = []any{}
+			changed = true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	out, err := json.Marshal(log)
+	if err != nil {
+		return err
+	}
+	// Keep the scanner's mode: the CI runner (another uid) must still read it.
+	return os.WriteFile(path, out, info.Mode().Perm())
+}
