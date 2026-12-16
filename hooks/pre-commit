@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Shared pre-commit hook for stanzino repos. Enable in a sibling repo with:
+#   git config core.hooksPath ../stanzino-ci/hooks
+# Fast checks only (seconds); the full pipeline runs with docker compose and in CI.
+set -euo pipefail
+
+IMAGE=${STANZINO_TOOLBOX:-stanzino-toolbox:local}
+root=$(git rev-parse --show-toplevel)
+
+go_files=$(git diff --cached --name-only --diff-filter=ACM -- '*.go')
+if [[ -n $go_files ]]; then
+  # shellcheck disable=SC2086 # file list
+  unformatted=$(cd "$root" && gofmt -l $go_files)
+  [[ -z $unformatted ]] || { echo "pre-commit: gofmt needed:"; echo "$unformatted"; exit 1; }
+fi
+
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  echo "pre-commit: toolbox image $IMAGE missing; build it: (cd ../stanzino-ci && TARGET=. docker compose build)" >&2
+  exit 1
+fi
+docker run --rm --read-only --cap-drop ALL --network none --entrypoint gitleaks \
+  -v "$root:/src:ro" "$IMAGE" git --staged --no-banner --redact /src

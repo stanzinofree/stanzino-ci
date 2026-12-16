@@ -1,0 +1,21 @@
+# Local run, same image and script as CI:
+#   TARGET=../stanzino-security docker compose run --rm check          # all stages
+#   TARGET=../stanzino-security docker compose run --rm check deps sast gate
+# SARIF lands in $TARGET/.security/out (gitignored in every repo).
+services:
+  check:
+    build:
+      context: .
+      dockerfile: toolbox/Dockerfile
+    image: stanzino-toolbox:local
+    volumes:
+      - ${TARGET:?set TARGET to the repo to check}:/src:ro
+      - ${TARGET}/.security/out:/out
+      - cache:/home/tool/.cache
+    read_only: true
+    tmpfs: [/tmp]  # noexec: Go test binaries run from GOTMPDIR in the cache volume
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  cache:

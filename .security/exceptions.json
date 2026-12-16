@@ -1,0 +1,16 @@
+[
+  {
+    "tool": "gosec",
+    "rule": "G304",
+    "path": "cmd/gate/",
+    "reason": "gate reads the SARIF and exceptions files named on its own command line; reading caller-chosen files is the feature.",
+    "expires": "2027-03-15"
+  },
+  {
+    "tool": "gosec",
+    "rule": "G703",
+    "path": "cmd/gate/main.go",
+    "reason": "same as G304: -exceptions path comes from the caller, gate runs read-only in the toolbox container.",
+    "expires": "2027-03-15"
+  }
+]

@@ -1,0 +1,68 @@
+# Reusable: run the toolbox pipeline on the caller's repo.
+# Caller example (pin both the workflow SHA and the image digest):
+#   jobs:
+#     check:
+#       uses: stanzinofree/stanzino-ci/.github/workflows/check.yml@<sha>
+#       with:
+#         toolbox: ghcr.io/stanzinofree/stanzino-toolbox@sha256:<digest>
+#         upload-sarif: true   # public repos only (code scanning)
+#       permissions:
+#         contents: read
+#         security-events: write
+name: check
+
+on:
+  workflow_call:
+    inputs:
+      toolbox:
+        description: toolbox image pinned by digest
+        required: true
+        type: string
+      stages:
+        description: space-separated check.sh stages
+        default: all
+        type: string
+      upload-sarif:
+        description: upload results to GitHub code scanning (free on public repos only)
+        default: false
+        type: boolean
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # gitleaks scans history
+
+      - name: Refuse unpinned toolbox
+        env:
+          TOOLBOX: ${{ inputs.toolbox }}
+        run: |
+          [[ $TOOLBOX == *@sha256:* ]] || { echo "toolbox must be pinned by digest"; exit 1; }
+
+      - name: Run pipeline
+        env:
+          TOOLBOX: ${{ inputs.toolbox }}
+          STAGES: ${{ inputs.stages }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out" && chmod 777 "$RUNNER_TEMP/out"
+          # shellcheck disable=SC2086 # STAGES is a word list on purpose
+          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges:true \
+            --mount type=volume,dst=/home/tool/.cache \
+            -v "$PWD:/src:ro" -v "$RUNNER_TEMP/out:/out" \
+            "$TOOLBOX" $STAGES
+
+      - name: Upload SARIF
+        if: always() && inputs.upload-sarif
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/out

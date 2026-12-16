@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 } # let the ecosystem catch a hijacked release first
+  - package-ecosystem: docker
+    directory: /toolbox
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }

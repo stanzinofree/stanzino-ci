@@ -1,0 +1,84 @@
+# Reusable: build, checksum, SBOM and attest a Go binary on a tag push.
+# Caller example:
+#   on: { push: { tags: ["v*"] } }
+#   jobs:
+#     release:
+#       uses: stanzinofree/stanzino-ci/.github/workflows/release-go.yml@<sha>
+#       with:
+#         name: ssec
+#         package: ./cmd/ssec
+#         toolbox: ghcr.io/stanzinofree/stanzino-toolbox@sha256:<digest>
+#       permissions:
+#         contents: write
+#         id-token: write
+#         attestations: write
+# Users verify with: gh attestation verify <file> --repo <owner>/<repo>
+name: release-go
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: binary name
+        required: true
+        type: string
+      package:
+        description: main package path
+        required: true
+        type: string
+      toolbox:
+        description: toolbox image pinned by digest (provides Go and syft)
+        required: true
+        type: string
+      platforms:
+        default: linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64
+        type: string
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        env:
+          TOOLBOX: ${{ inputs.toolbox }}
+          NAME: ${{ inputs.name }}
+          PACKAGE: ${{ inputs.package }}
+          PLATFORMS: ${{ inputs.platforms }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          [[ $TOOLBOX == *@sha256:* ]] || { echo "toolbox must be pinned by digest"; exit 1; }
+          mkdir -p dist && chmod 777 dist
+          docker run --rm --entrypoint bash \
+            -e NAME -e PACKAGE -e PLATFORMS -e VERSION \
+            -v "$PWD:/src" -w /src "$TOOLBOX" -c '
+              set -euo pipefail
+              for p in $PLATFORMS; do
+                os=${p%/*}; arch=${p#*/}; ext=""; [[ $os == windows ]] && ext=.exe
+                CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -mod=readonly \
+                  -ldflags "-s -w -X main.version=$VERSION" \
+                  -o "dist/${NAME}_${VERSION}_${os}_${arch}${ext}" "$PACKAGE"
+              done
+              syft dir:. -o spdx-json="dist/${NAME}_${VERSION}.spdx.json" -q
+              cd dist && sha256sum -- * > SHA256SUMS'
+
+      - name: Attest provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/* --verify-tag --generate-notes
