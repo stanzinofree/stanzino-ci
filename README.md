@@ -12,7 +12,7 @@ TARGET=../stanzino-security docker compose run --rm check deps gate
 ```
 
 SARIF results land in `<repo>/.security/out/` (gitignored).
-Pre-commit hook (gofmt + gitleaks on staged files), per repo:
+Pre-commit hook (blocks direct commits on `main`, gofmt + gitleaks on staged files), per repo:
 
 ```sh
 git config core.hooksPath ../stanzino-ci/hooks
@@ -48,7 +48,8 @@ Audit every repo from the workspace root:
 ## CI
 
 - `toolbox.yml`: builds the image, runs this pipeline on itself, scans the image
-  with trivy, publishes to GHCR with build provenance (main only), weekly rescan.
+  with trivy, publishes to GHCR with build provenance (main only, and only when
+  image inputs change: one digest per real toolbox change), weekly rescan.
 - `check.yml` (reusable): runs the pipeline on the caller, optional SARIF upload.
 - `release-go.yml` (reusable): cross-builds, SHA256SUMS, SPDX SBOM, provenance
   attestation, GitHub release. Verify: `gh attestation verify <file> --repo <owner>/<repo>`.

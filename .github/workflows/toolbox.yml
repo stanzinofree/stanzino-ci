@@ -6,6 +6,11 @@ on:
   pull_request:
   push:
     branches: [main]
+    paths: # only changes that end up in the image publish a new digest
+      - toolbox/**
+      - cmd/gate/**
+      - go.mod
+      - .github/workflows/toolbox.yml
   schedule:
     - cron: "17 5 * * 1" # weekly: rescan the published image for new CVEs
 
