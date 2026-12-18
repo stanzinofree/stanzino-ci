@@ -64,7 +64,7 @@ func TestGate(t *testing.T) {
 
 func TestNormalize(t *testing.T) {
 	p := write(t, t.TempDir(), "staticcheck.sarif", `{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"Staticcheck"}}}]}`)
-	if err := normalizeSARIF(p); err != nil {
+	if err := normalizeSARIF(p, nil, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := os.ReadFile(p)
@@ -73,5 +73,28 @@ func TestNormalize(t *testing.T) {
 	}
 	if rs, err := readSARIF(p); err != nil || len(rs) != 0 {
 		t.Fatalf("normalized file must still parse clean: %v %v", rs, err)
+	}
+}
+
+func TestNormalizeSuppresses(t *testing.T) {
+	dir := t.TempDir()
+	p := write(t, dir, "gosec.sarif", `{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"gosec"}},"results":[
+		{"ruleId":"G304","level":"error","locations":[{"physicalLocation":{"artifactLocation":{"uri":"/src/banlog/banlog.go"}}}]},
+		{"ruleId":"G304","level":"error","locations":[{"physicalLocation":{"artifactLocation":{"uri":"/src/other/x.go"}}}]},
+		{"ruleId":"G204","level":"error","locations":[{"physicalLocation":{"artifactLocation":{"uri":"/src/banlog/banlog.go"}}}]}]}]}`)
+	today := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
+	exc := []*Exception{
+		{Tool: "gosec", Rule: "G304", Path: "banlog/", Reason: "user-chosen log file", Expires: "2027-03-01"},
+		{Tool: "gosec", Rule: "G204", Path: "banlog/", Reason: "expired", Expires: "2026-12-01"},
+	}
+	if err := normalizeSARIF(p, exc, today); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(p)
+	if n := strings.Count(string(raw), `"suppressions"`); n != 1 {
+		t.Fatalf("want exactly the covered, unexpired result suppressed, got %d: %s", n, raw)
+	}
+	if !strings.Contains(string(raw), `"justification":"user-chosen log file"`) || !strings.Contains(string(raw), `"status":"accepted"`) {
+		t.Fatalf("suppression lacks reason/status: %s", raw)
 	}
 }
