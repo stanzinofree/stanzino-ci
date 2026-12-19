@@ -1,12 +1,12 @@
-# Reusable: build, checksum, SBOM and attest a Go binary on a tag push.
+# Reusable: build, checksum, SBOM and attest Go binaries on a tag push.
+# One release per tag, holding every binary listed in `binaries`.
 # Caller example:
 #   on: { push: { tags: ["v*"] } }
 #   jobs:
 #     release:
 #       uses: stanzinofree/stanzino-ci/.github/workflows/release-go.yml@<sha>
 #       with:
-#         name: ssec
-#         package: ./cmd/ssec
+#         binaries: ssec-mail=./cmd/ssec-mail ssec-f2b=./cmd/ssec-f2b
 #         toolbox: ghcr.io/stanzinofree/stanzino-toolbox@sha256:<digest>
 #       permissions:
 #         contents: write
@@ -18,12 +18,8 @@ name: release-go
 on:
   workflow_call:
     inputs:
-      name:
-        description: binary name
-        required: true
-        type: string
-      package:
-        description: main package path
+      binaries:
+        description: space-separated name=package pairs, e.g. "tool=./cmd/tool"
         required: true
         type: string
       toolbox:
@@ -52,24 +48,28 @@ jobs:
       - name: Build
         env:
           TOOLBOX: ${{ inputs.toolbox }}
-          NAME: ${{ inputs.name }}
-          PACKAGE: ${{ inputs.package }}
+          BINARIES: ${{ inputs.binaries }}
+          REPO: ${{ github.event.repository.name }}
           PLATFORMS: ${{ inputs.platforms }}
           VERSION: ${{ github.ref_name }}
         run: |
           [[ $TOOLBOX == *@sha256:* ]] || { echo "toolbox must be pinned by digest"; exit 1; }
           mkdir -p dist && chmod 777 dist
           docker run --rm --entrypoint bash \
-            -e NAME -e PACKAGE -e PLATFORMS -e VERSION \
+            -e BINARIES -e REPO -e PLATFORMS -e VERSION \
             -v "$PWD:/src" -w /src "$TOOLBOX" -c '
               set -euo pipefail
-              for p in $PLATFORMS; do
-                os=${p%/*}; arch=${p#*/}; ext=""; [[ $os == windows ]] && ext=.exe
-                CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -mod=readonly \
-                  -ldflags "-s -w -X main.version=$VERSION" \
-                  -o "dist/${NAME}_${VERSION}_${os}_${arch}${ext}" "$PACKAGE"
+              for b in $BINARIES; do
+                name=${b%%=*}; pkg=${b#*=}
+                [[ $name && $pkg && $b == *=* ]] || { echo "bad binaries entry: $b"; exit 1; }
+                for p in $PLATFORMS; do
+                  os=${p%/*}; arch=${p#*/}; ext=""; [[ $os == windows ]] && ext=.exe
+                  CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -mod=readonly \
+                    -ldflags "-s -w -X main.version=$VERSION" \
+                    -o "dist/${name}_${VERSION}_${os}_${arch}${ext}" "$pkg"
+                done
               done
-              trivy fs --quiet --format spdx-json --output "dist/${NAME}_${VERSION}.spdx.json" .
+              trivy fs --quiet --format spdx-json --output "dist/${REPO}_${VERSION}.spdx.json" .
               cd dist && sha256sum -- * > SHA256SUMS'
 
       - name: Attest provenance

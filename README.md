@@ -51,7 +51,7 @@ Audit every repo from the workspace root:
   with trivy, publishes to GHCR with build provenance (main only, and only when
   image inputs change: one digest per real toolbox change), weekly rescan.
 - `check.yml` (reusable): runs the pipeline on the caller, optional SARIF upload.
-- `release-go.yml` (reusable): cross-builds, SHA256SUMS, SPDX SBOM, provenance
+- `release-go.yml` (reusable): cross-builds one or more binaries (`binaries: name=./cmd/name …`), SHA256SUMS, SPDX SBOM, provenance
   attestation, GitHub release. Verify: `gh attestation verify <file> --repo <owner>/<repo>`.
 
 Callers pin the workflow by commit SHA and the toolbox by digest.
